@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animalitos Pro - Orden Correcto</title>
+    <style>
+        :root {
+            --primary: #8b5cf6;
+            --accent-red: #e74c3c;
+            --winner-gold: #f1c40f;
+            --bg: #f8fafc;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px;
+            margin: 0;
+        }
+
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 25px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            max-width: 450px;
+            width: 100%;
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 25px;
+        }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 15px;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #6d28d9;
+        }
+
+        input {
+            padding: 12px;
+            border: 2px solid #22d3ee;
+            border-radius: 12px;
+            text-align: center;
+            font-size: 1rem;
+        }
+
+        /* Cuadrícula 3x13 exacta */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 25px;
+        }
+
+        .cell {
+            position: relative;
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 15px;
+            padding: 15px 5px 8px 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: all 0.2s;
+        }
+
+        .num-tag {
+            position: absolute;
+            top: 5px;
+            left: 8px;
+            font-size: 0.85rem;
+            font-weight: 800;
+        }
+
+        .circle-red {
+            width: 60px;
+            height: 60px;
+            border: 3.5px solid var(--accent-red);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            margin-bottom: 5px;
+        }
+
+        .animal-name {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--accent-red);
+            text-transform: uppercase;
+        }
+
+        .active {
+            background-color: var(--winner-gold) !important;
+            border-color: #d4ac0d;
+            transform: scale(1.05);
+        }
+
+        .history-item {
+            background: #f1f5f9;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            margin-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="controls">
+            <button onclick="sortear()">🎲 GENERAR SORTEO</button>
+            <input type="text" id="manualInput" placeholder="Ej: 00, 0, 10..." oninput="sync()">
+        </div>
+
+        <div class="grid" id="board"></div>
+
+        <div style="border-top: 1px solid #eee; padding-top: 15px;">
+            <p style="font-size: 0.9rem; font-weight: bold; color: #64748b;">Historial</p>
+            <div id="history"></div>
+        </div>
+    </div>
+
+    <script>
+        // Mapeo corregido según imágenes 6e476bd1, 46b9d4d7 y a1d7184c
+        const data = {
+            "00": ["🐋", "Ballena"], "0": ["🐬", "Delfín"], "1": ["🐏", "Carnero"],
+            "2": ["🐂", "Toro"], "3": ["🐛", "Ciempiés"], "4": ["🦂", "Alacrán"],
+            "5": ["🦁", "León"], "6": ["🐸", "Rana"], "7": ["🦜", "Perico"],
+            "8": ["🐭", "Ratón"], "9": ["🦅", "Águila"], "10": ["🐯", "Tigre"],
+            "11": ["🐱", "Gato"], "12": ["🐎", "Caballo"], "13": ["🐒", "Mono"],
+            "14": ["🕊️", "Paloma"], "15": ["🦊", "Zorro"], "16": ["🐻", "Oso"],
+            "17": ["🦃", "Pavo"], "18": ["🫏", "Burro"], "19": ["🐐", "Chivo"],
+            "20": ["🐷", "Cochino"], "21": ["🐓", "Gallo"], "22": ["🐪", "Camello"],
+            "23": ["🦓", "Cebra"], "24": ["🦎", "Iguana"], "25": ["🐔", "Gallina"],
+            "26": ["🐄", "Vaca"], "27": ["🐶", "Perro"], "28": ["🦅", "Zamuro"],
+            "29": ["🐘", "Elefante"], "30": ["🐊", "Caimán"], "31": ["🐿️", "Lapa"],
+            "32": ["🐿️", "Ardilla"], "33": ["🐟", "Pescado"], "34": ["🦌", "Venado"],
+            "35": ["🦒", "Jirafa"], "36": ["🐍", "Culebra"]
+        };
+
+        const sequence = ["00", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36"];
+
+        const board = document.getElementById('board');
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function play() {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.connect(g); g.connect(audioCtx.destination);
+            o.frequency.setValueAtTime(580, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            o.start(); o.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function build() {
+            sequence.forEach(id => {
+                const div = document.createElement('div');
+                div.className = 'cell'; div.id = 'c-' + id;
+                div.innerHTML = `<span class="num-tag">${id}</span><div class="circle-red">${data[id][0]}</div><span class="animal-name">${data[id][1]}</span>`;
+                board.appendChild(div);
+            });
+        }
+
+        function sortear() {
+            document.querySelectorAll('.cell').forEach(c => c.classList.remove('active'));
+            let res = [];
+            let i = 0;
+            const t = setInterval(() => {
+                let k = sequence[Math.floor(Math.random() * sequence.length)];
+                if(!res.includes(k)) {
+                    res.push(k);
+                    document.getElementById('c-' + k).classList.add('active');
+                    play(); i++;
+                }
+                if(i >= 6) {
+                    clearInterval(t);
+                    document.getElementById('manualInput').value = res.join(', ');
+                    const item = document.createElement('div');
+                    item.className = 'history-item';
+                    item.innerHTML = `<span>${res.join(', ')}</span><span style="color:#94a3b8">${new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span>`;
+                    const h = document.getElementById('history');
+                    h.prepend(item);
+                    if(h.children.length > 5) h.lastChild.remove();
+                }
+            }, 130);
+        }
+
+        function sync() {
+            document.querySelectorAll('.cell').forEach(c => c.classList.remove('active'));
+            document.getElementById('manualInput').value.split(',').forEach(v => {
+                const el = document.getElementById('c-' + v.trim());
+                if(el) el.classList.add('active');
+            });
+        }
+        build();
+    </script>
+</body>
+</html>
+touch-action: pan-y;
+user-select: none;
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
